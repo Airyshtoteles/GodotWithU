@@ -64,6 +64,9 @@ var _poll_timer: Timer = null
 # ── Script polling (detect script attachment changes) ────────────────
 var _script_cache: Dictionary = {}   ## rel_path → script_resource_path (or "")
 
+# ── Node path cache (node instance ID → scene-relative path) ─────────
+var _node_path_cache: Dictionary = {}
+
 
 # ═════════════════════════════════════════════════════════════════════
 #  Init / Teardown
@@ -178,6 +181,7 @@ func _on_node_added(node: Node) -> void:
 
 	var rel_path := _clean_path(str(root.get_path_to(node)))
 	var parent_rel := _clean_path(str(root.get_path_to(parent)))
+	_node_path_cache[node.get_instance_id()] = rel_path
 
 	var action := {
 		"type": "node_add",
@@ -199,7 +203,11 @@ func _on_node_removed(node: Node) -> void:
 	if not _is_edited_scene_node(node): return
 
 	var root := EditorInterface.get_edited_scene_root()
-	var rel_path := _clean_path(str(root.get_path_to(node)))
+	var node_id := node.get_instance_id()
+	var rel_path := _clean_path(str(_node_path_cache.get(node_id, "")))
+	_node_path_cache.erase(node_id)
+	if rel_path.is_empty():
+		return
 
 	# Lock check — if the node is locked by a remote peer, undo the
 	# deletion on the next frame so the editor state stays consistent.
@@ -606,6 +614,7 @@ func _poll_transforms() -> void:
 		# cache key and the outgoing action, so all peers agree on
 		# the same canonical names.
 		var rel_path := _clean_path(str(root.get_path_to(node)))
+		_node_path_cache[node.get_instance_id()] = rel_path
 
 		# ── Poll script attachment changes ──────────────────────
 		var current_script_path: String = ""

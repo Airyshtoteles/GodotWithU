@@ -209,7 +209,35 @@ func export_state() -> Dictionary:
 
 ## Import a full buffer state received from the host during initial sync.
 func import_state(state: Dictionary) -> void:
-	_atoms = state.get("atoms", []).duplicate(true)
+	var atoms: Array = state.get("atoms", [])
+	var validated_atoms: Array = []
+
+	for atom_value in atoms:
+		if not (atom_value is Dictionary):
+			continue
+		var atom: Dictionary = atom_value
+		if not atom.has("pos") or not (atom["pos"] is Array):
+			continue
+		if not atom.has("site") or not (atom["site"] is String):
+			continue
+		if not atom.has("clock") or not (atom["clock"] is int):
+			continue
+		if not atom.has("char") or not (atom["char"] is String):
+			continue
+
+		validated_atoms.append({
+			"pos": atom["pos"].duplicate(true),
+			"site": atom["site"],
+			"clock": atom["clock"],
+			"char": atom["char"],
+		})
+
+	validated_atoms.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var cmp := _compare_atoms(a, b)
+		return cmp < 0
+	)
+
+	_atoms = validated_atoms
 	var remote_clock: int = state.get("clock", 0)
 	if remote_clock >= _clock:
 		_clock = remote_clock + 1
@@ -262,7 +290,7 @@ func _find_insert_index(new_atom: Dictionary) -> int:
 	var hi := _atoms.size()
 
 	while lo < hi:
-		var mid := (lo + hi) / 2
+		var mid := int((lo + hi) / 2.0)
 		if _compare_atoms(_atoms[mid], new_atom) < 0:
 			lo = mid + 1
 		else:
