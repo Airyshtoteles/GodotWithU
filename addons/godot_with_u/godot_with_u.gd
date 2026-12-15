@@ -448,6 +448,7 @@ func _send_initial_state(target_net_id: int) -> void:
 	print("[%s] Sending initial scene state to net_id=%d..." % [PLUGIN_NAME, target_net_id])
 	var nodes := _get_all_scene_nodes(root)
 	var count := 0
+	var scene_path: String = root.scene_file_path
 
 	for node in nodes:
 		if node == root:
@@ -462,6 +463,7 @@ func _send_initial_state(target_net_id: int) -> void:
 			"type": "node_add",
 			"peer_id": _local_peer_id,
 			"timestamp": Time.get_unix_time_from_system(),
+			"scene_path": scene_path,
 			"node_path": rel_path,
 			"data": {
 				"parent_path": parent_rel,
@@ -479,6 +481,7 @@ func _send_initial_state(target_net_id: int) -> void:
 				"type": "property",
 				"peer_id": _local_peer_id,
 				"timestamp": Time.get_unix_time_from_system(),
+				"scene_path": scene_path,
 				"node_path": rel_path,
 				"data": {
 					"property": prop_name,
@@ -494,6 +497,7 @@ func _send_initial_state(target_net_id: int) -> void:
 				"type": "script_attach",
 				"peer_id": _local_peer_id,
 				"timestamp": Time.get_unix_time_from_system(),
+				"scene_path": scene_path,
 				"node_path": rel_path,
 				"data": {
 					"script_path": node_script.resource_path,
