@@ -755,9 +755,6 @@ static func _is_safe_script_path(script_path: String) -> bool:
 	for segment in relative_path.split("/"):
 		if segment.is_empty() or segment == "." or segment == "..":
 			return false
-		if segment.find("\0") != -1:
-			return false
-
 	var project_dir := ProjectSettings.globalize_path("res://").rstrip("/")
 	var global_path := ProjectSettings.globalize_path(script_path)
 	return global_path.begins_with(project_dir + "/")
