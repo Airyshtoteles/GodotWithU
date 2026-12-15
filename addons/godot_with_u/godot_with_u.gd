@@ -448,30 +448,28 @@ func _send_initial_state(target_net_id: int) -> void:
 	print("[%s] Sending initial scene state to net_id=%d..." % [PLUGIN_NAME, target_net_id])
 	var nodes := _get_all_scene_nodes(root)
 	var count := 0
+	var scene_path: String = root.scene_file_path
 
 	for node in nodes:
-		if node == root:
-			continue  # Don't send the root itself
-
 		var rel_path := str(root.get_path_to(node))
-		var parent := node.get_parent()
-		var parent_rel := str(root.get_path_to(parent))
+		var parent_rel := "." if node == root else str(root.get_path_to(node.get_parent()))
 
-		# 1. Send node_add so the joiner creates any missing nodes
-		var add_action := {
-			"type": "node_add",
-			"peer_id": _local_peer_id,
-			"timestamp": Time.get_unix_time_from_system(),
-			"node_path": rel_path,
-			"data": {
-				"parent_path": parent_rel,
-				"node_type": node.get_class(),
-				"node_name": str(node.name),
-			},
-		}
-		_send_packet_to(target_net_id, ActionSerializerClass.serialize(add_action))
+		# The scene root already exists on the joiner; only add descendants.
+		if node != root:
+			var add_action := {
+				"type": "node_add",
+				"peer_id": _local_peer_id,
+				"timestamp": Time.get_unix_time_from_system(),
+				"node_path": rel_path,
+				"data": {
+					"parent_path": parent_rel,
+					"node_type": node.get_class(),
+					"node_name": str(node.name),
+				},
+			}
+			_send_packet_to(target_net_id, ActionSerializerClass.serialize(add_action))
 
-		# 2. Send key properties (transform, visibility, etc.)
+		# Sync root properties and scripts too; the root itself is not recreated.
 		var props_to_sync := _get_sync_properties(node)
 		for prop_name in props_to_sync:
 			var value: Variant = node.get(prop_name)
@@ -479,6 +477,7 @@ func _send_initial_state(target_net_id: int) -> void:
 				"type": "property",
 				"peer_id": _local_peer_id,
 				"timestamp": Time.get_unix_time_from_system(),
+				"scene_path": scene_path,
 				"node_path": rel_path,
 				"data": {
 					"property": prop_name,
@@ -494,6 +493,7 @@ func _send_initial_state(target_net_id: int) -> void:
 				"type": "script_attach",
 				"peer_id": _local_peer_id,
 				"timestamp": Time.get_unix_time_from_system(),
+				"scene_path": scene_path,
 				"node_path": rel_path,
 				"data": {
 					"script_path": node_script.resource_path,
