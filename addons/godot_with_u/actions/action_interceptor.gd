@@ -411,6 +411,11 @@ func _apply_node_add(action: Dictionary, root: Node) -> void:
 	var node_type: String = data.get("node_type", "Node")
 	var node_name: String = data.get("node_name", "NewNode")
 
+	if node_name.is_empty() or node_name.find("/") != -1 \
+			or node_name.find(":") != -1 or node_name.find("@") != -1:
+		push_warning("[%s] Blocked invalid remote node name: '%s'" % [TAG, node_name])
+		return
+
 	# Find parent: empty or "." = root
 	var parent: Node = _resolve_node(root, parent_rel)
 	if not parent:
@@ -485,6 +490,12 @@ func _apply_script_attach(action: Dictionary, root: Node) -> void:
 	var script_content: String = data.get("script_content", "")
 
 	if rel_path.is_empty() or script_path.is_empty():
+		return
+	if not _is_safe_script_path(script_path):
+		push_warning("[%s] Blocked unsafe script path: '%s'" % [TAG, script_path])
+		return
+	if script_content.to_utf8_buffer().size() > 2 * 1024 * 1024:
+		push_warning("[%s] Blocked oversized script content: '%s'" % [TAG, script_path])
 		return
 
 	var target: Node = _resolve_node(root, rel_path)
@@ -729,3 +740,24 @@ static func _is_safe_node_type(type_name: String) -> bool:
 		if type_name == safe_base or ClassDB.is_parent_class(sn, sb):
 			return true
 	return false
+
+
+## Remote scripts may only replace GDScript files inside this project.
+static func _is_safe_script_path(script_path: String) -> bool:
+	if not script_path.begins_with("res://") or not script_path.ends_with(".gd"):
+		return false
+	if script_path.find("\\") != -1:
+		return false
+
+	var relative_path := script_path.substr(6)
+	if relative_path.is_empty():
+		return false
+	for segment in relative_path.split("/"):
+		if segment.is_empty() or segment == "." or segment == "..":
+			return false
+		if segment.find("\0") != -1:
+			return false
+
+	var project_dir := ProjectSettings.globalize_path("res://").rstrip("/")
+	var global_path := ProjectSettings.globalize_path(script_path)
+	return global_path.begins_with(project_dir + "/")

@@ -114,6 +114,13 @@ func remote_insert(op: Dictionary) -> int:
 	if not (op["pos"] is Array) or not (op["site"] is String) or not (op["char"] is String):
 		push_warning("[%s] Invalid remote insert op: wrong field types" % TAG)
 		return -1
+	if not (op["clock"] is int) or op["char"].length() != 1:
+		push_warning("[%s] Invalid remote insert op: invalid clock or character" % TAG)
+		return -1
+	for pos_part in op["pos"]:
+		if not (pos_part is int):
+			push_warning("[%s] Invalid remote insert op: position contains a non-integer" % TAG)
+			return -1
 
 	# Advance local clock to stay ahead of all observed clocks
 	var remote_clock: int = op["clock"]
@@ -144,8 +151,12 @@ func remote_insert(op: Dictionary) -> int:
 ## or -1 if the atom was not found (already deleted / out of sync).
 func remote_delete(op: Dictionary) -> int:
 	# Validate required fields
-	if not op.has("site") or not op.has("clock"):
-		push_warning("[%s] Invalid remote delete op: missing fields" % TAG)
+	if not op.has("site") or not op.has("clock") \
+			or not (op["site"] is String) or not (op["clock"] is int):
+		push_warning("[%s] Invalid remote delete op" % TAG)
+		return -1
+	if op.has("pos") and not (op["pos"] is Array):
+		push_warning("[%s] Invalid remote delete op" % TAG)
 		return -1
 
 	# Advance local clock to stay ahead of all observed clocks
@@ -166,16 +177,6 @@ func remote_delete(op: Dictionary) -> int:
 		"site": op["site"],
 		"clock": op["clock"],
 	}
-	var idx := _find_insert_index(target_atom)
-
-	# Verify we found the right atom (the one at idx or idx-1 should match)
-	if idx < _atoms.size() and _atom_equals(_atoms[idx], target_atom):
-		_atoms.remove_at(idx)
-		return idx
-	if idx > 0 and _atom_equals(_atoms[idx - 1], target_atom):
-		_atoms.remove_at(idx - 1)
-		return idx - 1
-
 	# Fallback: linear scan (should rarely happen)
 	for i in range(_atoms.size()):
 		if _atom_equals(_atoms[i], target_atom):
@@ -211,6 +212,7 @@ func export_state() -> Dictionary:
 func import_state(state: Dictionary) -> void:
 	var atoms: Array = state.get("atoms", [])
 	var validated_atoms: Array = []
+	var seen_keys: Dictionary = {}
 
 	for atom_value in atoms:
 		if not (atom_value is Dictionary):
@@ -218,12 +220,26 @@ func import_state(state: Dictionary) -> void:
 		var atom: Dictionary = atom_value
 		if not atom.has("pos") or not (atom["pos"] is Array):
 			continue
+		var valid_pos := true
+		for pos_part in atom["pos"]:
+			if not (pos_part is int):
+				valid_pos = false
+				break
+		if not valid_pos:
+			continue
 		if not atom.has("site") or not (atom["site"] is String):
 			continue
 		if not atom.has("clock") or not (atom["clock"] is int):
 			continue
 		if not atom.has("char") or not (atom["char"] is String):
 			continue
+		if atom["char"].length() != 1:
+			continue
+
+		var key := "%s:%d" % [atom["site"], atom["clock"]]
+		if seen_keys.has(key):
+			continue
+		seen_keys[key] = true
 
 		validated_atoms.append({
 			"pos": atom["pos"].duplicate(true),
@@ -238,7 +254,8 @@ func import_state(state: Dictionary) -> void:
 	)
 
 	_atoms = validated_atoms
-	var remote_clock: int = state.get("clock", 0)
+	var remote_clock_value = state.get("clock", 0)
+	var remote_clock: int = remote_clock_value if remote_clock_value is int else 0
 	if remote_clock >= _clock:
 		_clock = remote_clock + 1
 	# Rebuild presence index

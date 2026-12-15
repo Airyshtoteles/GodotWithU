@@ -156,6 +156,11 @@ func set_sync_pending(pending: bool) -> void:
 	print("[%s] sync_pending = %s" % [TAG, pending])
 
 
+## Whether authoritative host state is still pending.
+func is_sync_pending() -> bool:
+	return _sync_pending
+
+
 ## Remove ALL CRDT buffers. Called when joining so stale local buffers
 ## (bootstrapped before connecting) don't conflict with the host's state.
 func clear_all_buffers() -> void:
