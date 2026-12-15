@@ -1,6 +1,6 @@
 @tool
 extends EditorPlugin
-## GodotWithU v0.5.0 — Real-time collaborative workspace for Godot Editor.
+## GodotWithU v0.5.4 — Real-time collaborative workspace for Godot Editor.
 ##
 ## Dual-mode networking:
 ## - LOCAL: TCP relay on localhost (Host/Join, works on same machine)
@@ -23,7 +23,7 @@ const NetworkManagerClass    = preload("res://addons/godot_with_u/sync/network_m
 
 # ── Constants ────────────────────────────────────────────────────────
 const PLUGIN_NAME    := "GodotWithU"
-const PLUGIN_VERSION := "0.5.0"
+const PLUGIN_VERSION := "0.5.4"
 const POLL_INTERVAL_SEC := 0.05
 const SYNC_PENDING_TIMEOUT_SEC := 3.0
 

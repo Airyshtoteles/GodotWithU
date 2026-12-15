@@ -112,7 +112,7 @@ func _build_ui() -> void:
 	main.add_child(HSeparator.new())
 
 	_info_label = Label.new()
-	_info_label.text = "v0.5.0"
+	_info_label.text = "v0.5.4"
 	_info_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.4))
 	_info_label.add_theme_font_size_override("font_size", 11)
 	_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
