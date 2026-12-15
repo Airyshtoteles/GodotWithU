@@ -162,6 +162,7 @@ func _on_selection_changed() -> void:
 		"type": "select",
 		"peer_id": _peer_id,
 		"timestamp": Time.get_unix_time_from_system(),
+		"scene_path": root.scene_file_path,
 		"data": { "paths": paths },
 	}
 	_emit(action)
@@ -187,6 +188,7 @@ func _on_node_added(node: Node) -> void:
 		"type": "node_add",
 		"peer_id": _peer_id,
 		"timestamp": Time.get_unix_time_from_system(),
+		"scene_path": root.scene_file_path,
 		"node_path": rel_path,
 		"data": {
 			"parent_path": parent_rel,
@@ -235,6 +237,7 @@ func _on_node_removed(node: Node) -> void:
 		"type": "node_delete",
 		"peer_id": _peer_id,
 		"timestamp": Time.get_unix_time_from_system(),
+		"scene_path": root.scene_file_path,
 		"node_path": rel_path,
 		"data": { "node_name": _clean_path(str(node.name)) },
 	}
@@ -269,6 +272,7 @@ func _on_inspector_property_changed(_undo_redo: Object, modified_object: Object,
 		"type": "property",
 		"peer_id": _peer_id,
 		"timestamp": Time.get_unix_time_from_system(),
+		"scene_path": root.scene_file_path,
 		"node_path": rel_path,
 		"data": {
 			"property": property,
@@ -282,6 +286,8 @@ func _on_inspector_property_changed(_undo_redo: Object, modified_object: Object,
 ## Emit a script_attach or script_detach action when the "script"
 ## property is changed in the Inspector.
 func _handle_script_property_change(node: Node, rel_path: String, new_value: Variant) -> void:
+	var root := EditorInterface.get_edited_scene_root()
+	var scene_path: String = root.scene_file_path if root else ""
 	if new_value == null:
 		var old_script_path: String = ""
 		var old_script = node.get_script()
@@ -291,6 +297,7 @@ func _handle_script_property_change(node: Node, rel_path: String, new_value: Var
 			"type": "script_detach",
 			"peer_id": _peer_id,
 			"timestamp": Time.get_unix_time_from_system(),
+			"scene_path": scene_path,
 			"node_path": rel_path,
 			"data": { "script_path": old_script_path },
 		}
@@ -308,6 +315,7 @@ func _handle_script_property_change(node: Node, rel_path: String, new_value: Var
 		"type": "script_attach",
 		"peer_id": _peer_id,
 		"timestamp": Time.get_unix_time_from_system(),
+		"scene_path": scene_path,
 		"node_path": rel_path,
 		"data": {
 			"script_path": script_path,
@@ -325,7 +333,7 @@ func _handle_script_property_change(node: Node, rel_path: String, new_value: Var
 func apply_remote_action(action: Dictionary) -> void:
 	_suppress = true
 
-	var root := EditorInterface.get_edited_scene_root()
+	var root := _ensure_scene_root(action.get("scene_path", ""))
 	if not root:
 		_suppress = false
 		return
@@ -594,6 +602,21 @@ func _resolve_node(root: Node, rel_path: String) -> Node:
 	return current
 
 
+func _ensure_scene_root(scene_path: String) -> Node:
+	var root := EditorInterface.get_edited_scene_root()
+	if scene_path.is_empty():
+		return root
+	if root and root.scene_file_path == scene_path:
+		return root
+	if ResourceLoader.exists(scene_path) \
+			and EditorInterface.has_method("open_scene_from_path"):
+		EditorInterface.open_scene_from_path(scene_path)
+		root = EditorInterface.get_edited_scene_root()
+		if root and root.scene_file_path == scene_path:
+			return root
+	return null
+
+
 # ═════════════════════════════════════════════════════════════════════
 #  Helpers
 # ═════════════════════════════════════════════════════════════════════
@@ -641,6 +664,7 @@ func _poll_transforms() -> void:
 						"type": "script_detach",
 						"peer_id": _peer_id,
 						"timestamp": Time.get_unix_time_from_system(),
+						"scene_path": root.scene_file_path,
 						"node_path": rel_path,
 						"data": { "script_path": cached_script },
 					})
@@ -649,6 +673,7 @@ func _poll_transforms() -> void:
 						"type": "script_attach",
 						"peer_id": _peer_id,
 						"timestamp": Time.get_unix_time_from_system(),
+						"scene_path": root.scene_file_path,
 						"node_path": rel_path,
 						"data": {
 							"script_path": current_script_path,
@@ -700,10 +725,12 @@ func _poll_transforms() -> void:
 
 
 func _emit_property(rel_path: String, prop: String, value: Variant) -> void:
+	var root := EditorInterface.get_edited_scene_root()
 	var action := {
 		"type": "property",
 		"peer_id": _peer_id,
 		"timestamp": Time.get_unix_time_from_system(),
+		"scene_path": root.scene_file_path if root else "",
 		"node_path": rel_path,
 		"data": {
 			"property": prop,
@@ -754,8 +781,6 @@ static func _is_safe_script_path(script_path: String) -> bool:
 		return false
 	for segment in relative_path.split("/"):
 		if segment.is_empty() or segment == "." or segment == "..":
-			return false
-		if segment.find("\0") != -1:
 			return false
 
 	var project_dir := ProjectSettings.globalize_path("res://").rstrip("/")
