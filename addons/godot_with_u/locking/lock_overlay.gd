@@ -64,14 +64,11 @@ func _on_locks_changed() -> void:
 func _decorate(root: Node, node_path: String) -> void:
 	var target := root.get_node_or_null(NodePath(node_path))
 	if not target: return
-	if str(target.name).ends_with(LOCK_SUFFIX): return  # already decorated
 
-	var original_name: String = target.name
-	_decorated_nodes[node_path] = original_name
-	# We modify the editor display name by appending a lock icon.
-	# Note: this changes the actual node name temporarily — it will
-	# be restored on unlock via _undecorate().
-	target.name = original_name + LOCK_SUFFIX
+	# Do not rename the actual node to show a lock. Renaming nodes changes
+	# the scene tree and scene file, so it must only be an editor overlay.
+	_decorated_nodes[node_path] = str(target.name)
+	target.set_meta("_godot_with_u_locked", true)
 	print("[%s] Decorated: %s (locked by %s)" % [
 		TAG, node_path, _lock_manager.get_lock_owner(node_path)
 	])
@@ -81,16 +78,11 @@ func _undecorate(root: Node, node_path: String) -> void:
 	if not _decorated_nodes.has(node_path): return
 
 	var original_name: String = _decorated_nodes[node_path]
-	# The node might have been deleted or the path might have changed
-	# because we renamed it — try finding by the decorated name.
 	var target := root.get_node_or_null(NodePath(node_path))
 	if not target:
-		# Try with the lock suffix appended to the last component
-		var decorated_path := node_path.get_base_dir().path_join(original_name + LOCK_SUFFIX)
-		target = root.get_node_or_null(NodePath(decorated_path))
-
-	if target and str(target.name).ends_with(LOCK_SUFFIX):
-		target.name = original_name
+		target = root.get_node_or_null(NodePath(original_name))
+	if target and target.has_meta("_godot_with_u_locked"):
+		target.remove_meta("_godot_with_u_locked")
 
 	_decorated_nodes.erase(node_path)
 

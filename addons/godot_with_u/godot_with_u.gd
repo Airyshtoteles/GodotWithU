@@ -291,7 +291,9 @@ func _on_relay_message(sender_net_id: int, data: PackedByteArray) -> void:
 				if not spath.is_empty():
 					_script_sync.initialize_buffer_from_content(spath, scontent)
 		"crdt":
-			if _script_sync:
+			if _script_sync and _script_sync.is_sync_pending():
+				print("[%s] Ignoring crdt op until host sync arrives" % PLUGIN_NAME)
+			elif _script_sync:
 				_script_sync.apply_remote_op(
 					action.get("data", {}),
 					action.get("node_path", "")

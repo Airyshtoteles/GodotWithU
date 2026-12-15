@@ -102,6 +102,8 @@ func _draw() -> void:
 
 		# Clamp line/column to valid range for this CodeEdit
 		var line_count: int = _code_edit.get_line_count()
+		if line_count <= 0:
+			continue
 		if line >= line_count:
 			line = line_count - 1
 		if line < 0:

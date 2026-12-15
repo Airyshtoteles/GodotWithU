@@ -53,6 +53,12 @@ func stop() -> void:
 func broadcast_packet(packet: PackedByteArray) -> void:
 	if not _peer or _peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
 		return
+	if packet.size() > MAX_PACKET_SIZE:
+		push_warning(
+			"[NetworkManager] Refused oversized outgoing packet: %d bytes"
+			% packet.size()
+		)
+		return
 
 	# MultiplayerPeer constant 0 means "broadcast to all connected peers".
 	# For host, this sends to all clients. For client, this sends to the host.
@@ -65,6 +71,12 @@ func broadcast_packet(packet: PackedByteArray) -> void:
 ## Used for targeted operations like initial sync to a new joiner.
 func send_to_peer(target_id: int, packet: PackedByteArray) -> void:
 	if not _peer or _peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
+		return
+	if packet.size() > MAX_PACKET_SIZE:
+		push_warning(
+			"[NetworkManager] Refused oversized packet for peer %d: %d bytes"
+			% [target_id, packet.size()]
+		)
 		return
 	_peer.set_target_peer(target_id)
 	_peer.set_transfer_mode(MultiplayerPeer.TRANSFER_MODE_RELIABLE)
